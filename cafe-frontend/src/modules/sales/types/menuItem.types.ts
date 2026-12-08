@@ -71,6 +71,8 @@ export interface OrderItem {
   notes?: string;
   /** Complimentary — price charged as 0, still shown on tickets/receipts. */
   isGift?: boolean;
+  /** Number of units within `quantity` marked as complimentary (0..quantity). */
+  giftQuantity?: number;
   giftReason?: string;
   /** Add-ons / Extras attached to this specific item. */
   addons?: MenuItem[];

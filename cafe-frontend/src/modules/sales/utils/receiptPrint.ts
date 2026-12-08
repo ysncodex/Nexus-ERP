@@ -11,6 +11,7 @@
  */
 
 import type { NewOrderData } from '../types/menuItem.types';
+import { expandOrderItems } from './orderUtils';
 import { formatBusinessDateLabel, formatBusinessTime } from '@/shared/utils/businessDate';
 
 // ─── Business identity ──────────────────────────────────────────────────────
@@ -169,7 +170,7 @@ html, body, .rcpt, .chit, .rcpt *, .chit * { color: #000 !important; -webkit-fon
 // ─── Customer receipt HTML ──────────────────────────────────────────────────
 
 export function buildCustomerReceiptHTML(order: NewOrderData): string {
-  const itemsHTML = order.items
+  const itemsHTML = expandOrderItems(order.items)
     .map((oi) => {
       // 1. Separate the base calculation
       const baseLineTotal = oi.isGift ? 0 : oi.menuItem.price * oi.quantity;
@@ -288,7 +289,7 @@ export function buildCustomerReceiptHTML(order: NewOrderData): string {
 // ─── Kitchen chit HTML ──────────────────────────────────────────────────────
 
 export function buildKitchenChitHTML(order: NewOrderData): string {
-  const itemsHTML = order.items
+  const itemsHTML = expandOrderItems(order.items)
     .map((oi) => {
       const giftTag = oi.isGift ? ' <span class="rcpt-gift">[GIFT]</span>' : '';
       let html = `
