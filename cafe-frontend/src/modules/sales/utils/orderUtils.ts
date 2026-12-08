@@ -19,23 +19,57 @@ export function resolveOrderTimestamp(tx: Pick<Transaction, 'date' | 'createdAt'
   return new Date(dateMs).toISOString();
 }
 
+export function getGiftQuantity(item: OrderItem): number {
+  if (typeof item.giftQuantity === 'number') {
+    return Math.min(Math.max(0, item.giftQuantity), item.quantity);
+  }
+  return item.isGift ? item.quantity : 0;
+}
+
+/**
+ * Expands any partially-gifted OrderItem (e.g. quantity 2, giftQuantity 1)
+ * into separate paid and gift OrderItem entries for receipts and DB persistence.
+ */
+export function expandOrderItems(items: OrderItem[]): OrderItem[] {
+  return items.flatMap((oi) => {
+    const giftQty = getGiftQuantity(oi);
+    const paidQty = oi.quantity - giftQty;
+    if (giftQty <= 0) {
+      return [{ ...oi, isGift: false, giftQuantity: 0 }];
+    }
+    if (paidQty <= 0) {
+      return [{ ...oi, quantity: giftQty, isGift: true, giftQuantity: giftQty }];
+    }
+    return [
+      { ...oi, quantity: paidQty, isGift: false, giftQuantity: 0 },
+      { ...oi, quantity: giftQty, isGift: true, giftQuantity: giftQty },
+    ];
+  });
+}
+
 export function lineUnitPrice(item: OrderItem): number {
-  if (item.isGift) return 0;
+  const giftQty = getGiftQuantity(item);
+  if (giftQty >= item.quantity) return 0;
   const addonsTotal = item.addons?.reduce((sum, a) => sum + a.price, 0) || 0;
   return item.menuItem.price + addonsTotal;
 }
 
 export function lineTotal(item: OrderItem): number {
-  return lineUnitPrice(item) * item.quantity;
+  const giftQty = getGiftQuantity(item);
+  const paidQty = Math.max(0, item.quantity - giftQty);
+  if (paidQty === 0) return 0;
+  const addonsTotal = item.addons?.reduce((sum, a) => sum + a.price, 0) || 0;
+  return (item.menuItem.price + addonsTotal) * paidQty;
 }
 
 export function computeGiftStats(items: OrderItem[]) {
   let giftItemCount = 0;
   let giftTotalValue = 0;
   for (const oi of items) {
-    if (oi.isGift) {
-      giftItemCount += oi.quantity;
-      giftTotalValue += oi.menuItem.price * oi.quantity;
+    const giftQty = getGiftQuantity(oi);
+    if (giftQty > 0) {
+      giftItemCount += giftQty;
+      giftTotalValue += oi.menuItem.price * giftQty;
     }
   }
   return { giftItemCount, giftTotalValue };
@@ -133,12 +167,13 @@ export function orderToTransaction(
 ): Omit<Transaction, 'id' | 'date'> {
   const totalItems = order.items.reduce((s, oi) => s + oi.quantity, 0);
   const { giftItemCount, giftTotalValue } = computeGiftStats(order.items);
+  const expandedItems = expandOrderItems(order.items);
 
   return {
     type: 'sale',
     amount: order.total,
     description:
-      order.items.length === 1
+      order.items.length === 1 && order.items[0].quantity === 1
         ? order.items[0].menuItem.name
         : `Order ${order.orderNumber} (${totalItems} items)`,
     ...(status === 'completed' ? { method: order.paymentMethod } : {}),
@@ -149,7 +184,7 @@ export function orderToTransaction(
     discountAmount: order.discount > 0 ? order.discount : undefined,
 
     // Flatten addons here so database sees correct math and separate records
-    receiptLines: order.items.flatMap((oi) => {
+    receiptLines: expandedItems.flatMap((oi) => {
       const lines = [
         {
           name: oi.isGift ? `${oi.menuItem.name} (Gift)` : oi.menuItem.name,
@@ -193,6 +228,7 @@ export function orderToSalePayload(
 ): import('@/core/api/services').SaleCreateData {
   const tx = orderToTransaction(order, status);
   const isPending = status === 'pending';
+  const expandedItems = expandOrderItems(order.items);
 
   return {
     channel: tx.channel ?? 'in_store',
@@ -220,7 +256,7 @@ export function orderToSalePayload(
     tax: order.tax,
 
     // Flatten addons here as well to sync up DB perfectly
-    orderItems: order.items.flatMap((oi) => {
+    orderItems: expandedItems.flatMap((oi) => {
       const items = [
         {
           menuItemId: oi.menuItem.id,
@@ -289,19 +325,40 @@ export function orderLabel(t: Pick<Transaction, 'orderNumber' | 'description'>):
 export function transactionToOrder(tx: Transaction): NewOrderData | null {
   if (!tx.receiptLines?.length || !tx.orderNumber) return null;
 
-  const items: OrderItem[] = tx.receiptLines.map((line) => ({
-    menuItem: {
-      id: line.menuItemId ?? `hist-${line.name}`,
-      name: line.name.replace(/ \(Gift\)$/, ''),
-      category: 'Coffee',
-      price: line.originalUnitPrice ?? line.unitPrice,
-      available: true,
-    },
-    quantity: line.qty,
-    isGift: line.isGift,
-    giftReason: line.giftReason,
-    addons: [],
-  }));
+  const items: OrderItem[] = [];
+  for (const line of tx.receiptLines) {
+    const cleanName = line.name.replace(/ \(Gift\)$/, '');
+    const id = line.menuItemId ?? `hist-${cleanName}`;
+    const basePrice = line.originalUnitPrice ?? line.unitPrice;
+    const giftQty = line.isGift ? line.qty : 0;
+    const existing = items.find((o) => o.menuItem.id === id);
+
+    if (existing) {
+      const nextQty = existing.quantity + line.qty;
+      const nextGiftQty = getGiftQuantity(existing) + giftQty;
+      existing.quantity = nextQty;
+      existing.giftQuantity = nextGiftQty;
+      existing.isGift = nextGiftQty === nextQty;
+      if (basePrice > 0 && existing.menuItem.price === 0) {
+        existing.menuItem.price = basePrice;
+      }
+    } else {
+      items.push({
+        menuItem: {
+          id,
+          name: cleanName,
+          category: 'Coffee',
+          price: basePrice,
+          available: true,
+        },
+        quantity: line.qty,
+        isGift: Boolean(line.isGift),
+        giftQuantity: giftQty,
+        giftReason: line.giftReason,
+        addons: [],
+      });
+    }
+  }
 
   return {
     id: tx.id,

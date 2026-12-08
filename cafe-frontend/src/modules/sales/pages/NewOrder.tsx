@@ -18,6 +18,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ArrowLeft,
+  ArrowRight,
+  CornerDownRight,
   ReceiptText,
   Store,
   Package2,
@@ -51,6 +53,8 @@ import { RECEIPT_CSS, buildCustomerReceiptHTML, buildKitchenChitHTML } from '../
 import { printOrderAsync } from '../utils/posPrintService';
 import {
   NO_TABLE,
+  getGiftQuantity,
+  expandOrderItems,
   computeOrderTotals,
   buildDraftOrder,
   orderToSalePayload,
@@ -162,6 +166,7 @@ const CartItemRow = memo(function CartItemRow({
   onDecrement,
   onRemove,
   onToggleGift,
+  onChangeGiftQty,
   onAddAddon,
   onRemoveAddon,
 }: {
@@ -170,17 +175,23 @@ const CartItemRow = memo(function CartItemRow({
   onDecrement: () => void;
   onRemove: () => void;
   onToggleGift: () => void;
+  onChangeGiftQty: (nextGiftQty: number) => void;
   onAddAddon: () => void;
   onRemoveAddon: (idx: number) => void;
 }) {
-  const { menuItem: item, quantity, isGift, addons } = orderItem;
+  const { menuItem: item, quantity, addons } = orderItem;
+  const giftQty = getGiftQuantity(orderItem);
+  const paidQty = Math.max(0, quantity - giftQty);
+  const hasGift = giftQty > 0;
+  const isAllGift = giftQty === quantity && quantity > 0;
 
   // Isolate the base calculation for clear display
-  const baseTotal = isGift ? 0 : item.price * quantity;
+  const fullTotal = item.price * quantity;
+  const baseTotal = item.price * paidQty;
 
   return (
     <div
-      className={`flex flex-col gap-1 py-2 [@media(max-width:480px)]:[&_button]:min-w-6 [@media(max-width:480px)]:[&_button]:w-6 [@media(max-width:480px)]:[&_button]:h-6 [@media(max-width:480px)]:[&_button]:p-1 [&_button]:opacity-100 [&_button]:min-w-7 [&_button]:w-7 [&_button]:h-7 [&_button]:p-1.5 border-b border-slate-100 last:border-0 group ${isGift ? 'bg-emerald-50/50 -mx-1 px-1 rounded-lg' : ''}`}
+      className={`flex flex-col gap-1 py-2 [@media(max-width:480px)]:[&_button]:min-w-6 [@media(max-width:480px)]:[&_button]:w-6 [@media(max-width:480px)]:[&_button]:h-6 [@media(max-width:480px)]:[&_button]:p-1 [&_button]:opacity-100 [&_button]:min-w-7 [&_button]:w-7 [&_button]:h-7 [&_button]:p-1.5 border-b border-slate-100 last:border-0 group ${isAllGift && quantity === 1 ? 'bg-emerald-50/50 -mx-1 px-1 rounded-lg' : ''}`}
     >
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 [@media(max-width:480px)]:gap-1">
         <div className="flex items-center gap-1.5 [@media(max-width:480px)]:gap-1 shrink-0">
@@ -196,11 +207,11 @@ const CartItemRow = memo(function CartItemRow({
           <button
             type="button"
             onClick={onToggleGift}
-            title={isGift ? 'Remove gift' : 'Mark as gift'}
-            aria-label={`${isGift ? 'Remove gift from' : 'Mark as gift:'} ${item.name}`}
-            aria-pressed={!!isGift}
+            title={hasGift ? 'Remove gift' : 'Mark as gift'}
+            aria-label={`${hasGift ? 'Remove gift from' : 'Mark as gift:'} ${item.name}`}
+            aria-pressed={hasGift}
             className={`p-1.5 rounded-lg border transition-all ${
-              isGift
+              hasGift
                 ? 'border-emerald-400 bg-emerald-100 text-emerald-600'
                 : 'border-slate-200 text-slate-500 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-500'
             }`}
@@ -217,14 +228,18 @@ const CartItemRow = memo(function CartItemRow({
             >
               {item.name}
             </p>
-            {isGift && (
+            {quantity === 1 && isAllGift && (
               <span className="text-[9px] font-bold uppercase tracking-wide text-emerald-600 bg-emerald-100 px-1.5 py-0.5 rounded shrink-0">
                 Gift
               </span>
             )}
           </div>
           <p className="truncate text-[10px] text-slate-500">
-            {isGift ? `Was ৳${item.price} · now free` : `৳${item.price} base`}
+            {quantity === 1 && isAllGift
+              ? `Was ৳${item.price} · now free`
+              : quantity >= 2 && hasGift
+                ? `৳${item.price} base · ${paidQty} paid, ${giftQty} gift`
+                : `৳${item.price} base`}
           </p>
         </div>
 
@@ -251,9 +266,21 @@ const CartItemRow = memo(function CartItemRow({
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          <span className="text-xs font-bold text-slate-800 min-w-10 [@media(max-width:480px)]:min-w-8 whitespace-nowrap text-right tabular-nums">
-            {isGift ? 'FREE' : `৳${baseTotal}`}
-          </span>
+          {quantity >= 2 && hasGift ? (
+            <span className="inline-flex items-center justify-end gap-1 text-xs font-bold whitespace-nowrap tabular-nums">
+              <span className="text-[10px] font-medium text-slate-400 line-through">
+                ৳{fullTotal}
+              </span>
+              <ArrowRight size={10} className="text-emerald-600 shrink-0" />
+              <span className={isAllGift ? 'text-emerald-600' : 'text-slate-800'}>
+                {isAllGift ? 'FREE' : `৳${baseTotal}`}
+              </span>
+            </span>
+          ) : (
+            <span className="text-xs font-bold text-slate-800 min-w-10 [@media(max-width:480px)]:min-w-8 whitespace-nowrap text-right tabular-nums">
+              {isAllGift ? 'FREE' : `৳${baseTotal}`}
+            </span>
+          )}
           <button
             type="button"
             aria-label={`Remove ${item.name}`}
@@ -265,6 +292,51 @@ const CartItemRow = memo(function CartItemRow({
         </div>
       </div>
 
+      {/* Connected Gift Sub-row when 2 or more of the same item are selected */}
+      {quantity >= 2 && hasGift && (
+        <div className="flex items-center justify-between gap-2 mt-0.5 ml-1 pl-2 py-1 pr-1 rounded-md bg-emerald-50/70 border-l-2 border-emerald-400 text-[11px]">
+          <div className="flex items-center gap-1.5 min-w-0 text-emerald-800">
+            <CornerDownRight size={11} className="text-emerald-600 shrink-0" />
+            <span className="text-[9px] font-bold uppercase tracking-wide text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded shrink-0">
+              Gift
+            </span>
+            <span className="truncate text-[10px] text-emerald-700 font-medium">
+              {giftQty} of {quantity} free (Was ৳{item.price * giftQty} · FREE)
+            </span>
+          </div>
+          <div className="flex items-center gap-1 shrink-0 [&_button]:!min-w-5 [&_button]:!w-5 [&_button]:!h-5 [&_button]:!p-0">
+            <button
+              type="button"
+              aria-label={`Decrease gift quantity of ${item.name}`}
+              onClick={() => onChangeGiftQty(giftQty - 1)}
+              className="rounded-full border border-emerald-300 bg-white flex items-center justify-center text-emerald-700 hover:bg-emerald-100 transition-all"
+            >
+              <Minus size={9} />
+            </button>
+            <span className="text-[11px] font-bold text-emerald-800 min-w-3.5 text-center tabular-nums">
+              {giftQty}
+            </span>
+            <button
+              type="button"
+              disabled={giftQty >= quantity}
+              aria-label={`Increase gift quantity of ${item.name}`}
+              onClick={() => onChangeGiftQty(giftQty + 1)}
+              className="rounded-full border border-emerald-300 bg-white flex items-center justify-center text-emerald-700 hover:bg-emerald-100 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+            >
+              <Plus size={9} />
+            </button>
+            <button
+              type="button"
+              aria-label={`Remove gift from ${item.name}`}
+              onClick={() => onChangeGiftQty(0)}
+              className="text-emerald-600 hover:text-red-500 ml-0.5 rounded"
+            >
+              <X size={10} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Render Addons visually broken out with correct multiplying math */}
       {addons && addons.length > 0 && (
         <div className="flex flex-col gap-0.5 mt-1 ml-1 pl-2 border-l-2 border-amber-200">
@@ -274,7 +346,7 @@ const CartItemRow = memo(function CartItemRow({
                 <Tag size={10} className="text-amber-400" /> {addon.name}
               </span>
               <div className="flex items-center gap-2">
-                <span className="font-semibold">+ ৳{isGift ? 0 : addon.price * quantity}</span>
+                <span className="font-semibold">+ ৳{paidQty === 0 ? 0 : addon.price * paidQty}</span>
                 <button
                   type="button"
                   aria-label={`Remove ${addon.name} from ${item.name}`}
@@ -695,7 +767,7 @@ function UpdateOrderModal({
             <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-slate-500 mb-1">
               Updated items
             </p>
-            {order.items.map((oi, i) => (
+            {expandOrderItems(order.items).map((oi, i) => (
               <div
                 key={`${oi.menuItem.id}-${i}`}
                 className="flex items-center justify-between text-sm gap-2"
@@ -948,17 +1020,36 @@ export default function NewOrder() {
   const addItem = useCallback((item: MenuItem) => {
     setOrderItems((prev) => {
       const ex = prev.find((o) => o.menuItem.id === item.id);
-      if (ex)
-        return prev.map((o) =>
-          o.menuItem.id === item.id ? { ...o, quantity: o.quantity + 1 } : o
-        );
-      return [...prev, { menuItem: item, quantity: 1, addons: [] }];
+      if (ex) {
+        return prev.map((o) => {
+          if (o.menuItem.id !== item.id) return o;
+          const nextQty = o.quantity + 1;
+          const giftQty = getGiftQuantity(o);
+          return {
+            ...o,
+            quantity: nextQty,
+            giftQuantity: giftQty,
+            isGift: giftQty === nextQty,
+          };
+        });
+      }
+      return [...prev, { menuItem: item, quantity: 1, isGift: false, giftQuantity: 0, addons: [] }];
     });
   }, []);
 
   const increment = useCallback((id: string) => {
     setOrderItems((prev) =>
-      prev.map((o) => (o.menuItem.id === id ? { ...o, quantity: o.quantity + 1 } : o))
+      prev.map((o) => {
+        if (o.menuItem.id !== id) return o;
+        const nextQty = o.quantity + 1;
+        const giftQty = getGiftQuantity(o);
+        return {
+          ...o,
+          quantity: nextQty,
+          giftQuantity: giftQty,
+          isGift: giftQty === nextQty,
+        };
+      })
     );
   }, []);
 
@@ -967,7 +1058,17 @@ export default function NewOrder() {
       const oi = prev.find((o) => o.menuItem.id === id);
       if (!oi) return prev;
       if (oi.quantity === 1) return prev.filter((o) => o.menuItem.id !== id);
-      return prev.map((o) => (o.menuItem.id === id ? { ...o, quantity: o.quantity - 1 } : o));
+      return prev.map((o) => {
+        if (o.menuItem.id !== id) return o;
+        const nextQty = o.quantity - 1;
+        const nextGiftQty = Math.min(getGiftQuantity(o), nextQty);
+        return {
+          ...o,
+          quantity: nextQty,
+          giftQuantity: nextGiftQty,
+          isGift: nextGiftQty === nextQty && nextQty > 0,
+        };
+      });
     });
   }, []);
 
@@ -977,7 +1078,30 @@ export default function NewOrder() {
 
   const toggleGift = useCallback((id: string) => {
     setOrderItems((prev) =>
-      prev.map((o) => (o.menuItem.id === id ? { ...o, isGift: !o.isGift } : o))
+      prev.map((o) => {
+        if (o.menuItem.id !== id) return o;
+        const currentGiftQty = getGiftQuantity(o);
+        const nextGiftQty = currentGiftQty > 0 ? 0 : 1;
+        return {
+          ...o,
+          giftQuantity: nextGiftQty,
+          isGift: nextGiftQty === o.quantity && o.quantity > 0,
+        };
+      })
+    );
+  }, []);
+
+  const changeGiftQty = useCallback((id: string, nextGiftQty: number) => {
+    setOrderItems((prev) =>
+      prev.map((o) => {
+        if (o.menuItem.id !== id) return o;
+        const clamped = Math.min(Math.max(0, nextGiftQty), o.quantity);
+        return {
+          ...o,
+          giftQuantity: clamped,
+          isGift: clamped === o.quantity && o.quantity > 0,
+        };
+      })
     );
   }, []);
 
@@ -1554,6 +1678,7 @@ export default function NewOrder() {
                   onDecrement={() => decrement(oi.menuItem.id)}
                   onRemove={() => removeItem(oi.menuItem.id)}
                   onToggleGift={() => toggleGift(oi.menuItem.id)}
+                  onChangeGiftQty={(qty) => changeGiftQty(oi.menuItem.id, qty)}
                   onAddAddon={() => setAddonTargetId(oi.menuItem.id)}
                   onRemoveAddon={(idx) => handleRemoveAddon(oi.menuItem.id, idx)}
                 />
