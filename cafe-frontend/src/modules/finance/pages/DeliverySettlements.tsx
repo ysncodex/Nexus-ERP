@@ -487,8 +487,11 @@ export default function DeliverySettlements() {
           accessor: 'netAmount' as const,
           format: (v: string | number | null | undefined) => Number(v).toFixed(2),
         },
-        { header: 'Status', accessor: 'status' as const },
-        { header: 'Notes', accessor: 'notes' as const },
+        {
+          header: 'Status',
+          accessor: (row: DeliverySettlement) => STATUS_CONFIG[row.status].label,
+        },
+        { header: 'Notes', accessor: (row: DeliverySettlement) => row.notes || '-' },
       ] satisfies ColDef<DeliverySettlement>[],
       sheetName: 'Payouts',
       getData: () => filteredSettlements,

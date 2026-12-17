@@ -575,19 +575,19 @@ export default function DailyRecord() {
 
       summaryRows: sortedRecords.length
         ? ([
-            ['TOTAL Cash (৳)', totals.cashSales],
+            ['TOTAL Cash Received', totals.cashSales],
 
-            ['TOTAL bKash (৳)', totals.bkashSales],
+            ['TOTAL bKash Received', totals.bkashSales],
 
-            ['TOTAL Bank (৳)', totals.bankSales],
+            ['TOTAL Bank Transfer', totals.bankSales],
 
-            ['TOTAL Foodpanda (৳)', totals.foodpandaSales],
+            ['TOTAL Foodpanda', totals.foodpandaSales],
 
-            ['TOTAL Foodi (৳)', totals.foodiSales],
+            ['TOTAL Foodi', totals.foodiSales],
 
-            ['TOTAL Expenses (৳)', totals.dailyCosts],
+            ['TOTAL Expenses', totals.dailyCosts],
 
-            ['TOTAL Day Result (৳)', totals.dailyAvail],
+            ['TOTAL Day Result', totals.dailyAvail],
           ] as Array<[string, string | number]>)
         : undefined,
     }),

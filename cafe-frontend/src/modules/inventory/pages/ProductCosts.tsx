@@ -45,7 +45,7 @@ import {
   formatDate,
   getStoredUser,
 } from '@/shared/utils';
-import { ExportDropdown, TRANSACTION_EXPORT_COLUMNS } from '@/shared/export';
+import { ExportDropdown, PRODUCT_COST_EXPORT_COLUMNS } from '@/shared/export';
 import type { Transaction } from '@/core/types';
 import RangeCalendar from '@/shared/components/ui/Calendar/CustomCalendar';
 
@@ -744,7 +744,7 @@ export default function ProductCosts() {
 
       subtitle: 'Supplier purchases and item totals',
 
-      columns: TRANSACTION_EXPORT_COLUMNS,
+      columns: PRODUCT_COST_EXPORT_COLUMNS,
 
       sheetName: 'Purchases',
 

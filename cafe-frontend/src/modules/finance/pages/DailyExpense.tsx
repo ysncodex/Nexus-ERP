@@ -39,7 +39,7 @@ import { ManagerPasswordModal, EditTransactionModal, Pagination } from '@/shared
 import { useClientPagination, useCanMutate } from '@/shared/hooks';
 import type { Transaction } from '@/core/types';
 import { handleError } from '@/shared/utils';
-import { ExportDropdown, TRANSACTION_EXPORT_COLUMNS } from '@/shared/export';
+import { ExportDropdown, EXPENSE_EXPORT_COLUMNS } from '@/shared/export';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -615,7 +615,7 @@ export default function DailyExpense() {
       filenameBase: `expenses_${monthLabel.replace(/\s+/g, '_').toLowerCase()}`,
       title: 'All Expenses',
       subtitle: monthLabel,
-      columns: TRANSACTION_EXPORT_COLUMNS,
+      columns: EXPENSE_EXPORT_COLUMNS,
       sheetName: 'Expenses',
       getData: () => filteredExpenses,
     }),

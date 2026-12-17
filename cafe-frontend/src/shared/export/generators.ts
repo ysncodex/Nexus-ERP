@@ -4,7 +4,7 @@
 
 import type { ERPStats } from '@/core/types';
 import type { ColDef, ExportBlobResult, ExportConfig, ExportFormat } from './types';
-import { pdfCurrency, pdfNumber } from './pdfFormat';
+import { pdfCurrency, pdfNumber, pdfText } from './pdfFormat';
 
 // ─── Brand ────────────────────────────────────────────────────────────────────
 
@@ -145,18 +145,18 @@ function renderGenericPdfTable<T>(
   }
   doc.setTextColor(...BRAND.ink);
 
-  const headers = config.columns.map((c) => c.header);
+  const headers = config.columns.map((c) => pdfText(c.header));
   const body: string[][] = data.map((row) =>
     config.columns.map((col) => {
       const val = resolveCell(col, row);
       if (typeof val === 'number') return pdfNumber(val);
-      return String(val ?? '');
+      return pdfText(val);
     }),
   );
   if (config.summaryRows?.length) {
     body.push([]);
     for (const [label, value] of config.summaryRows) {
-      body.push([label, typeof value === 'number' ? pdfNumber(value) : String(value)]);
+      body.push([pdfText(label), typeof value === 'number' ? pdfNumber(value) : pdfText(value)]);
     }
   }
 
@@ -277,7 +277,9 @@ async function createDashboardPdfDoc(
 
     autoTable(doc, {
       head: [['Product', 'Qty / Unit', 'Total Cost']],
-      body: stats.topProducts.slice(0, 15).map((p) => [p.name, `${p.qty} ${p.unit}`, bdt(p.cost)]),
+      body: stats.topProducts
+        .slice(0, 15)
+        .map((p) => [pdfText(p.name), pdfText(`${p.qty} ${p.unit}`), bdt(p.cost)]),
       startY: 30,
       margin: { top: 22, left: 14, right: 14, bottom: 14 },
       styles: { fontSize: 8.5, cellPadding: 3 },
@@ -298,7 +300,7 @@ async function createDashboardPdfDoc(
 
     autoTable(doc, {
       head: [['Description', 'Amount']],
-      body: stats.topFixed.slice(0, 12).map((f) => [f.name, bdt(f.amount)]),
+      body: stats.topFixed.slice(0, 12).map((f) => [pdfText(f.name), bdt(f.amount)]),
       startY: fixedY + 4,
       margin: { top: 22, left: 14, right: 14, bottom: 14 },
       styles: { fontSize: 8.5, cellPadding: 3 },

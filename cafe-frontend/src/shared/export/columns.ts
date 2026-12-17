@@ -17,17 +17,89 @@ function fmtTxDate(d: Date | string | number) {
   });
 }
 
-/** Standard transaction columns used by expense / cost / report pages. */
+/** Daily Summary table dates (weekday + month + day), plus year since exports leave the page context. */
+function fmtDailyRecordDate(d: Date | string) {
+  return new Date(d).toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+/** Human labels that mirror the expense/cost tables shown in the UI. */
+const EXPENSE_TYPE_LABELS: Record<string, string> = {
+  expense_product: 'Purchases',
+  expense_consumable: 'Consumables & Packaging',
+  expense_fixed: 'Fixed expenses',
+};
+
+/** Payment-method labels mirroring the UI badges (Cash / Bank / bKash). */
+const METHOD_LABELS: Record<string, string> = {
+  cash: 'Cash',
+  bank: 'Bank',
+  bkash: 'bKash',
+};
+
+const NOTE_SEPARATOR = '\n[Note] ';
+
+function titleCase(value: string) {
+  return value.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function fmtTxType(type: string) {
+  return EXPENSE_TYPE_LABELS[type] ?? titleCase(type);
+}
+
+function fmtTxMethod(method: string | null | undefined) {
+  if (!method) return '-';
+  return METHOD_LABELS[method] ?? titleCase(method);
+}
+
+function splitNote(value: string): { name: string; note: string } {
+  const cut = value.indexOf(NOTE_SEPARATOR);
+  if (cut < 0) return { name: value, note: '' };
+  return { name: value.slice(0, cut), note: value.slice(cut + NOTE_SEPARATOR.length) };
+}
+
+function isBankFeeDescription(value: string): boolean {
+  return /\b(?:card|bank|pos|merchant|payment processing)[\s-]+(?:(?:processing|transaction)[\s-]+)?(?:fees?|charges?)\b/i.test(
+    value,
+  );
+}
+
+function expenseDetails(t: Transaction): string {
+  const category = t.category?.trim();
+  return category ? `${t.description} | ${category}` : t.description;
+}
+
+function consumableItem(t: Transaction): string {
+  const { name, note } = splitNote(t.description);
+  return note ? `${name} | ${note}` : name;
+}
+
+function fixedCostDescription(t: Transaction): string {
+  if (isBankFeeDescription(t.description)) return `Bank Fees | ${t.description}`;
+  const { name, note } = splitNote(t.description);
+  return note ? `${name} | ${note}` : name;
+}
+
+function qtyWithUnit(t: Transaction): string {
+  if (t.quantity == null) return '-';
+  return t.unit ? `${t.quantity} ${t.unit}` : String(t.quantity);
+}
+
+/** Standard transaction columns used as a generic fallback. */
 export const TRANSACTION_COLUMNS: ColDef<Transaction>[] = [
   { header: 'Date', accessor: (t) => fmtTxDate(t.date), width: 14 },
   {
     header: 'Type',
-    accessor: (t) => t.type.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+    accessor: (t) => fmtTxType(t.type),
     width: 20,
   },
   { header: 'Description', accessor: 'description', width: 36 },
   { header: 'Amount (BDT)', accessor: (t) => t.amount, width: 16 },
-  { header: 'Method', accessor: (t) => (t.method ?? '-').replace(/_/g, ' '), width: 12 },
+  { header: 'Method', accessor: (t) => fmtTxMethod(t.method), width: 12 },
   { header: 'Channel', accessor: (t) => (t.channel ?? '-').replace(/_/g, ' '), width: 14 },
   { header: 'Category', accessor: (t) => t.category ?? '-', width: 18 },
   { header: 'Qty', accessor: (t) => t.quantity ?? '-', width: 8 },
@@ -37,15 +109,55 @@ export const TRANSACTION_COLUMNS: ColDef<Transaction>[] = [
 /** Alias — same columns, clearer name on finance pages. */
 export const TRANSACTION_EXPORT_COLUMNS = TRANSACTION_COLUMNS;
 
-/** Daily record summary columns (All Records page). */
+/** Expense page table: Date, Type, Details, Supplier, Via, Cost. */
+export const EXPENSE_EXPORT_COLUMNS: ColDef<Transaction>[] = [
+  { header: 'Date', accessor: (t) => fmtTxDate(t.date), width: 14 },
+  { header: 'Type', accessor: (t) => fmtTxType(t.type), width: 22 },
+  { header: 'Details', accessor: expenseDetails, width: 36 },
+  { header: 'Supplier', accessor: (t) => t.supplier ?? '-', width: 18 },
+  { header: 'Via', accessor: (t) => fmtTxMethod(t.method), width: 12 },
+  { header: 'Cost', accessor: (t) => t.amount, width: 14 },
+];
+
+/** Consumables table: Date, Group, Item, Qty, Unit cost, Supplier, Paid from, Amount. */
+export const CONSUMABLE_EXPORT_COLUMNS: ColDef<Transaction>[] = [
+  { header: 'Date', accessor: (t) => fmtTxDate(t.date), width: 14 },
+  { header: 'Group', accessor: (t) => t.category || 'Other', width: 16 },
+  { header: 'Item', accessor: consumableItem, width: 28 },
+  { header: 'Qty', accessor: qtyWithUnit, width: 12 },
+  { header: 'Unit cost', accessor: (t) => t.unitPrice ?? '-', width: 12 },
+  { header: 'Supplier', accessor: (t) => t.supplier || '-', width: 18 },
+  { header: 'Paid from', accessor: (t) => fmtTxMethod(t.method), width: 12 },
+  { header: 'Amount', accessor: (t) => t.amount, width: 14 },
+];
+
+/** Fixed Expenses table: Date, Description, Via, Cost. */
+export const FIXED_COST_EXPORT_COLUMNS: ColDef<Transaction>[] = [
+  { header: 'Date', accessor: (t) => fmtTxDate(t.date), width: 14 },
+  { header: 'Description', accessor: fixedCostDescription, width: 40 },
+  { header: 'Via', accessor: (t) => fmtTxMethod(t.method), width: 12 },
+  { header: 'Cost', accessor: (t) => t.amount, width: 14 },
+];
+
+/** Purchases table: Date, Item, Qty, Supplier, Via, Cost. */
+export const PRODUCT_COST_EXPORT_COLUMNS: ColDef<Transaction>[] = [
+  { header: 'Date', accessor: (t) => fmtTxDate(t.date), width: 14 },
+  { header: 'Item', accessor: 'description', width: 28 },
+  { header: 'Qty', accessor: qtyWithUnit, width: 12 },
+  { header: 'Supplier', accessor: (t) => t.supplier ?? '-', width: 18 },
+  { header: 'Via', accessor: (t) => fmtTxMethod(t.method), width: 12 },
+  { header: 'Cost', accessor: (t) => t.amount, width: 14 },
+];
+
+/** Daily Summary table plus the expandable payment-method breakdown. */
 export const DAILY_RECORD_EXPORT_COLUMNS: ColDef<DailyRecord>[] = [
-  { header: 'Date', accessor: (r) => fmtExportDate(r.date), width: 14 },
-  { header: 'Total Sales (BDT)', accessor: 'totalSales', width: 16 },
-  { header: 'Cash (BDT)', accessor: 'cashSales', width: 14 },
-  { header: 'bKash (BDT)', accessor: 'bkashSales', width: 14 },
-  { header: 'Bank (BDT)', accessor: 'bankSales', width: 14 },
-  { header: 'Foodpanda (BDT)', accessor: 'foodpandaSales', width: 15 },
-  { header: 'Foodi (BDT)', accessor: 'foodiSales', width: 14 },
-  { header: 'Expenses (BDT)', accessor: 'dailyCosts', width: 14 },
-  { header: 'Day Result (BDT)', accessor: 'dailyAvail', width: 14 },
+  { header: 'Date', accessor: (r) => fmtDailyRecordDate(r.date), width: 16 },
+  { header: 'Total Sales', accessor: 'totalSales', width: 14 },
+  { header: 'Cash Received', accessor: 'cashSales', width: 14 },
+  { header: 'bKash Received', accessor: 'bkashSales', width: 14 },
+  { header: 'Bank Transfer', accessor: 'bankSales', width: 14 },
+  { header: 'Foodpanda', accessor: 'foodpandaSales', width: 14 },
+  { header: 'Foodi', accessor: 'foodiSales', width: 12 },
+  { header: 'Total Expenses', accessor: 'dailyCosts', width: 14 },
+  { header: 'Day Result', accessor: 'dailyAvail', width: 14 },
 ];

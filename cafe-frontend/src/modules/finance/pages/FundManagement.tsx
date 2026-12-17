@@ -366,21 +366,26 @@ export default function FundManagement() {
           accessor: 'date' as const,
           format: (v: string | number | null | undefined) => formatDate(new Date(String(v))),
         },
-        { header: 'Type', accessor: 'movementType' as const },
+        {
+          header: 'Type',
+          accessor: (row: FundMovement) => MOVEMENT_TYPE_LABELS[row.movementType],
+        },
         {
           header: 'From',
-          accessor: (row: FundMovement) => row.fromAccount ?? 'External',
+          accessor: (row: FundMovement) =>
+            row.fromAccount ? ACCOUNT_CONFIG[row.fromAccount].label : 'External',
         },
         {
           header: 'To',
-          accessor: (row: FundMovement) => row.toAccount ?? 'External',
+          accessor: (row: FundMovement) =>
+            row.toAccount ? ACCOUNT_CONFIG[row.toAccount].label : 'External',
         },
         {
           header: 'Amount',
           accessor: 'amount' as const,
           format: (v: string | number | null | undefined) => Number(v).toFixed(2),
         },
-        { header: 'Notes', accessor: 'notes' as const },
+        { header: 'Notes', accessor: (row: FundMovement) => row.notes || '-' },
       ] satisfies ColDef<FundMovement>[],
       sheetName: 'Movements',
       getData: () => filteredFunds,

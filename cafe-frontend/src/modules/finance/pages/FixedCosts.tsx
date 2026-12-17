@@ -34,7 +34,7 @@ import {
   handleError,
   getStoredUser,
 } from '@/shared/utils';
-import { ExportDropdown, TRANSACTION_EXPORT_COLUMNS } from '@/shared/export';
+import { ExportDropdown, FIXED_COST_EXPORT_COLUMNS } from '@/shared/export';
 import type { Transaction } from '@/core/types';
 import RangeCalendar from '@/shared/components/ui/Calendar/CustomCalendar';
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -377,7 +377,7 @@ export default function FixedCosts() {
       filenameBase: 'fixed_costs',
       title: 'Fixed Expenses',
       subtitle: 'Fixed expenses and payment history',
-      columns: TRANSACTION_EXPORT_COLUMNS,
+      columns: FIXED_COST_EXPORT_COLUMNS,
       sheetName: 'Fixed Expenses',
       getData: () => filteredExpenses,
       summaryRows: filteredExpenses.length

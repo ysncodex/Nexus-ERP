@@ -429,43 +429,24 @@ function OrderCompletionModal({
     }
   };
 
-  const handlePrintPending = async (kind: 'customer' | 'kitchen') => {
-    setPrinting(kind);
-    try {
-      const ok = await printOrderAsync(enrichedOrder, kind);
-      if (!ok) {
-        toast.error('Pop-up blocked — allow pop-ups and retry');
-      }
-      onSubmitPending(enrichedOrder);
-    } finally {
-      setPrinting(null);
-    }
-  };
-
   const handlePrimaryPrint = () => {
     if (activeTab === 'payment') void handlePrintAndComplete('customer');
-    else if (activeTab === 'kitchen') void handlePrintPending('kitchen');
-    else void handlePrintPending('customer');
+    // Receipt/Kitchen tabs save the order as pending, which auto-prints the
+    // kitchen chit only (handled in the parent's handleSubmitPending).
+    else onSubmitPending(enrichedOrder);
   };
 
   const primaryLabel =
-    activeTab === 'payment'
-      ? 'Print Receipt & Complete'
-      : activeTab === 'kitchen'
-        ? 'Print for Kitchen'
-        : 'Print for Customer';
+    activeTab === 'payment' ? 'Print Receipt & Complete' : 'Save Pending & Print Kitchen';
 
-  const primaryPrinting =
-    activeTab === 'payment' ? printing === 'customer' : printing === activeTab;
+  const primaryPrinting = activeTab === 'payment' && printing === 'customer';
 
   const primaryDisabled = printing !== null || (activeTab === 'payment' && !paymentOk);
 
   const footerHint =
     activeTab === 'payment'
-      ? 'Print & Complete sends customer + kitchen tickets and marks the order paid. Save Pending keeps it open for later.'
-      : activeTab === 'kitchen'
-        ? 'Sends kitchen chit to printer and saves order as pending — collect payment later.'
-        : 'Prints customer receipt and saves order as pending — collect payment later.';
+      ? 'Print & Complete sends customer + kitchen tickets and marks the order paid. Save Pending keeps it open and prints the kitchen chit.'
+      : 'Saves the order as pending and prints the kitchen chit — collect payment later.';
 
   const tabs = [
     { id: 'payment' as const, label: 'Payment', Icon: Banknote },
@@ -582,7 +563,7 @@ function OrderCompletionModal({
               {primaryLabel}
             </button>
           )}
-          {activeTab === 'payment' ? (
+          {activeTab === 'payment' && (
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -607,16 +588,6 @@ function OrderCompletionModal({
                 Save Pending
               </button>
             </div>
-          ) : (
-            <button
-              type="button"
-              disabled={printing !== null}
-              onClick={() => onSubmitPending(order)}
-              className="w-full flex items-center justify-center gap-1.5 py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl font-semibold text-sm transition-colors disabled:opacity-50"
-            >
-              <Send size={13} />
-              Submit Without Print
-            </button>
           )}
           <p className="text-[10px] text-center text-slate-400 leading-relaxed px-2">
             {footerHint}
@@ -1266,6 +1237,13 @@ export default function NewOrder() {
       });
       resetPos();
       if (backToOrderHistory) navigate('/dashboard/order-history');
+      // Pending orders auto-print ONLY the kitchen chit so the kitchen can start
+      // immediately; the customer receipt is printed later at payment. Printed
+      // from the passed-in order snapshot, so it is unaffected by resetPos above.
+      const printed = await printOrderAsync(order, 'kitchen');
+      if (!printed) {
+        toast.error('Pop-up blocked — allow pop-ups to print the kitchen receipt');
+      }
     },
     [saveOrder, resetPos, orderSavedMessage, editingSale, navigate]
   );

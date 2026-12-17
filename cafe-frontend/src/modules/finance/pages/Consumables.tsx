@@ -48,7 +48,7 @@ import {
   type ConsumableFormData,
 } from '@/shared/utils';
 import { parseBusinessDate, todayBusinessKey } from '@/shared/utils/businessDate';
-import { ExportDropdown, TRANSACTION_EXPORT_COLUMNS } from '@/shared/export';
+import { ExportDropdown, CONSUMABLE_EXPORT_COLUMNS } from '@/shared/export';
 import RangeCalendar from '@/shared/components/ui/Calendar/CustomCalendar';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -425,7 +425,7 @@ export default function Consumables() {
       filenameBase: 'consumables_packaging',
       title: 'Consumables & Packaging',
       subtitle: 'Cups, lids, bags, boxes, napkins, straws, and other packing supplies',
-      columns: TRANSACTION_EXPORT_COLUMNS,
+      columns: CONSUMABLE_EXPORT_COLUMNS,
       sheetName: 'Consumables',
       getData: () => filtered,
       summaryRows: filtered.length
