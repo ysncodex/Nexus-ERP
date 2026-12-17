@@ -19,6 +19,10 @@ export type {
 export {
   TRANSACTION_COLUMNS,
   TRANSACTION_EXPORT_COLUMNS,
+  EXPENSE_EXPORT_COLUMNS,
+  CONSUMABLE_EXPORT_COLUMNS,
+  FIXED_COST_EXPORT_COLUMNS,
+  PRODUCT_COST_EXPORT_COLUMNS,
   DAILY_RECORD_EXPORT_COLUMNS,
   fmtExportDate,
 } from './columns';
@@ -50,7 +54,7 @@ export type {
   ReportDocument,
 } from './reportExportFormats';
 
-export { pdfCurrency, pdfPct, pdfNumber } from './pdfFormat';
+export { pdfCurrency, pdfPct, pdfNumber, pdfText } from './pdfFormat';
 
 // Workflow & browser helpers
 export {

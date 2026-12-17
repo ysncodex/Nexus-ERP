@@ -836,15 +836,27 @@ export default function OrderHistory() {
     [navigate]
   );
 
-  // const printKitchenSlip = useCallback(async (tx: Transaction) => {
-  //   const order = transactionToOrder(tx);
-  //   if (!order) {
-  //     toast.error('Cannot print — order line items are missing');
-  //     return;
-  //   }
-  //   const ok = await printOrderAsync(order, 'kitchen');
-  //   if (!ok) toast.error('Pop-up blocked — allow pop-ups and retry');
-  // }, []);
+  const printKitchenSlip = useCallback(async (tx: Transaction) => {
+    const order = transactionToOrder(tx);
+    if (!order) {
+      toast.error('Cannot print — order line items are missing');
+      return;
+    }
+    const ok = await printOrderAsync(order, 'kitchen');
+    if (!ok) toast.error('Pop-up blocked — allow pop-ups to print the kitchen receipt');
+  }, []);
+
+  /** Open the detail drawer. Pending orders also auto-print the kitchen chit only. */
+  const handleSelectOrder = useCallback(
+    (tx: Transaction) => {
+      const isClosing = viewing?.id === tx.id;
+      setViewing(isClosing ? null : tx);
+      if (!isClosing && statusOf(tx) === 'pending') {
+        void printKitchenSlip(tx);
+      }
+    },
+    [viewing, printKitchenSlip]
+  );
 
   // ── Extract sale transactions ──
   const allSales = useMemo(() => transactions.filter((t) => t.type === 'sale'), [transactions]);
@@ -1457,7 +1469,7 @@ export default function OrderHistory() {
                   <DataTableRow
                     key={tx.id}
                     variant={rowVariant}
-                    onClick={() => setViewing((v) => (v?.id === tx.id ? null : tx))}
+                    onClick={() => handleSelectOrder(tx)}
                   >
                     <DataTableCell align="left">
                       <div
@@ -1580,9 +1592,9 @@ export default function OrderHistory() {
                           </>
                         )}
 
-                        <button
+                            <button
                           type="button"
-                          onClick={() => setViewing((v) => (v?.id === tx.id ? null : tx))}
+                          onClick={() => handleSelectOrder(tx)}
                           aria-label="View order details"
                           title="View details"
                           className="inline-flex min-h-[30px] items-center justify-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 whitespace-nowrap"

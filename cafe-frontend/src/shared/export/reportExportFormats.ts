@@ -5,7 +5,7 @@
 import type { ERPStats } from '@/core/types';
 import type { ExportBlobResult, ExportFormat } from './types';
 import { buildExportFilename } from './generators';
-import { pdfCurrency, pdfPct } from './pdfFormat';
+import { pdfCurrency, pdfPct, pdfText } from './pdfFormat';
 // ─── Types ────────────────────────────────────────────────────────────────────
 export interface ReportsChannelData {
   inStore: { revenue: number; share: number };
@@ -268,11 +268,11 @@ function sectionTitle(doc: JsPDFInstance, title: string, subtitle: string, y: nu
   doc.setFontSize(11);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(...BRAND.primary);
-  doc.text(title, 14, y);
+  doc.text(pdfText(title), 14, y);
   doc.setFontSize(8);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(...BRAND.slate600);
-  doc.text(subtitle, 14, y + 4.5);
+  doc.text(pdfText(subtitle), 14, y + 4.5);
   doc.setTextColor(...BRAND.ink);
 }
 function renderSectionTable(
@@ -295,8 +295,8 @@ function renderSectionTable(
   }
   autoTable(doc, {
     ...twoColTable,
-    head: [section.headers],
-    body: section.rows,
+    head: [section.headers.map((h) => pdfText(h))],
+    body: section.rows.map((row) => row.map((cell) => pdfText(cell))),
     startY,
     columnStyles,
     didParseCell: (data) => {
@@ -304,8 +304,9 @@ function renderSectionTable(
       const row = data.row.raw as string[];
       const label = String(row[0] ?? '');
       const isSubItem =
-        stats.topProducts.some((p) => p.name === label) ||
-        stats.topFixed.some((f) => f.name === label);
+        stats.topProducts.some((p) => pdfText(p.name) === label) ||
+        stats.topFixed.some((f) => pdfText(f.name) === label) ||
+        (stats.topConsumables ?? []).some((c) => pdfText(c.name) === label);
       if (isSubItem) {
         data.cell.styles.fontStyle = 'normal';
         data.cell.styles.textColor = BRAND.slate600;
@@ -329,11 +330,11 @@ async function createReportPdfDoc(doc: ReportDocument, stats: ERPStats): Promise
   pdf.setFontSize(16);
   pdf.setFont('helvetica', 'bold');
   pdf.setTextColor(...BRAND.primary);
-  pdf.text(doc.title, 14, 26);
+  pdf.text(pdfText(doc.title), 14, 26);
   pdf.setFontSize(9);
   pdf.setFont('helvetica', 'normal');
   pdf.setTextColor(...BRAND.slate600);
-  pdf.text(doc.periodLabel, 14, 32);
+  pdf.text(pdfText(doc.periodLabel), 14, 32);
   pdf.setDrawColor(...BRAND.accent);
   pdf.setLineWidth(0.5);
   pdf.line(14, 35, 196, 35);

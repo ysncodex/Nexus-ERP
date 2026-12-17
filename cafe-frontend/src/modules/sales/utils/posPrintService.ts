@@ -221,7 +221,10 @@ export function printOrderAsync(
 
     win.onafterprint = () => finish(true);
 
+    let triggered = false;
     const trigger = () => {
+      if (triggered) return;
+      triggered = true;
       win.focus();
       // Let layout settle so thermal drivers get crisp, fully-rendered text.
       requestAnimationFrame(() => {
@@ -231,10 +234,9 @@ export function printOrderAsync(
       });
     };
 
+    win.onload = () => setTimeout(trigger, 100);
     if (win.document.readyState === 'complete') {
       setTimeout(trigger, 100);
-    } else {
-      win.onload = () => setTimeout(trigger, 100);
     }
 
     // Fallback if onafterprint never fires (some drivers)

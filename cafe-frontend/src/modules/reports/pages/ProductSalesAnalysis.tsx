@@ -662,6 +662,11 @@ export default function ProductSalesAnalysis() {
       { header: COLUMN_LABELS.category, accessor: 'category' },
       { header: COLUMN_LABELS.qtyGifted, accessor: 'qtyGifted' },
       { header: COLUMN_LABELS.qtySold, accessor: 'qtySold' },
+      {
+        header: 'Share of gifts',
+        accessor: (row) =>
+          totalGifted > 0 ? `${((row.qtyGifted / totalGifted) * 100).toFixed(1)}%` : '0.0%',
+      },
     ];
 
     return {
@@ -678,7 +683,6 @@ export default function ProductSalesAnalysis() {
             { header: COLUMN_LABELS.name, accessor: 'name' as const },
             { header: COLUMN_LABELS.category, accessor: 'category' as const },
             { header: COLUMN_LABELS.qtySold, accessor: 'qtySold' as const },
-            { header: 'Qty gifted', accessor: 'qtyGifted' as const },
             {
               header: COLUMN_LABELS.revenue,
               accessor: 'revenue' as const,
@@ -690,7 +694,7 @@ export default function ProductSalesAnalysis() {
               format: (v: string | number | null | undefined) => Number(v).toFixed(2),
             },
             {
-              header: '% of revenue',
+              header: COLUMN_LABELS.percentOfTotalRevenue,
               accessor: 'percentOfTotalRevenue' as const,
               format: (v: string | number | null | undefined) => `${Number(v).toFixed(1)}%`,
             },
@@ -698,7 +702,16 @@ export default function ProductSalesAnalysis() {
       sheetName: isGiftView ? 'Gifted Items' : 'Product Sales',
       getData: () => sortedProducts,
     };
-  }, [filterMode, selectedMonth, customStart, customEnd, periodLabel, sortedProducts, isGiftView]);
+  }, [
+    filterMode,
+    selectedMonth,
+    customStart,
+    customEnd,
+    periodLabel,
+    sortedProducts,
+    isGiftView,
+    totalGifted,
+  ]);
 
   const initialLoading = loading && !report;
   const refreshing = loading && !!report;
